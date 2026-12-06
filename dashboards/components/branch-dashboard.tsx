@@ -994,7 +994,7 @@ export function BranchDashboard({ onLogout }: { onLogout: () => void }) {
                   <p className="text-muted-foreground">{studentDetails.offers.length > 1 ? "Select Offer" : "Applicable Offer"}</p>
                   <div className="mt-1">
                     {studentDetails.offers.length > 1 ? (
-                      <div className="space-y-3">
+                      <div className="space-y-3 max-h-64 overflow-y-auto overscroll-contain pr-1">
                         {studentDetails.offers.map((offer) => (
                           <div 
                             key={offer.id}
