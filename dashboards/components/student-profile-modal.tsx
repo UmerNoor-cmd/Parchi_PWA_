@@ -98,7 +98,8 @@ export function StudentProfileModal({
     notes: "",
     profilePicture: "",
     verificationSelfiePath: "",
-    dateOfBirth: ""
+    dateOfBirth: "",
+    parchiId: ""
   })
 
   // Selfie Replace State
@@ -134,7 +135,8 @@ export function StudentProfileModal({
         notes: details.adminNotes || "",
         profilePicture: details.profilePicture || "",
         verificationSelfiePath: details.verificationSelfiePath || "",
-        dateOfBirth: details.dateOfBirth ? details.dateOfBirth.slice(0, 10) : ""
+        dateOfBirth: details.dateOfBirth ? details.dateOfBirth.slice(0, 10) : "",
+        parchiId: details.parchiId || ""
       })
     } catch (err) {
       toast({
@@ -150,6 +152,16 @@ export function StudentProfileModal({
 
   const handleSaveProfile = async () => {
     if (!studentId) return
+    const parchiId = editForm.parchiId.trim()
+    const parchiIdChanged = parchiId !== (student?.parchiId || "")
+    if (parchiIdChanged && !/^\d{5}$/.test(parchiId)) {
+      toast({
+        title: "Invalid Parchi ID",
+        description: "Parchi ID must be exactly 5 digits",
+        variant: "destructive"
+      })
+      return
+    }
     setSaving(true)
     try {
       await updateStudentAdmin(studentId, {
@@ -166,7 +178,8 @@ export function StudentProfileModal({
         notes: editForm.notes,
         profilePicture: editForm.profilePicture || null,
         verificationSelfiePath: editForm.verificationSelfiePath || null,
-        dateOfBirth: editForm.dateOfBirth.trim() || null
+        dateOfBirth: editForm.dateOfBirth.trim() || null,
+        ...(parchiIdChanged ? { parchiId } : {})
       })
       toast({
         title: "Success",
@@ -174,10 +187,10 @@ export function StudentProfileModal({
       })
       onUpdate?.()
       loadStudentDetails()
-    } catch (err) {
+    } catch (err: any) {
       toast({
         title: "Error",
-        description: "Failed to update profile",
+        description: err?.message || "Failed to update profile",
         variant: "destructive"
       })
     } finally {
@@ -508,9 +521,16 @@ export function StudentProfileModal({
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
                           <Label>Parchi ID</Label>
-                          <div className="h-10 px-3 py-2 bg-slate-100 border rounded-md text-slate-500 font-mono text-sm flex items-center gap-2">
-                            <Shield className="w-3.5 h-3.5" />
-                            {student.parchiId}
+                          <div className="relative">
+                            <Shield className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                            <Input
+                              className="pl-8 font-mono"
+                              inputMode="numeric"
+                              maxLength={5}
+                              placeholder="5 digits"
+                              value={editForm.parchiId}
+                              onChange={e => setEditForm({...editForm, parchiId: e.target.value.replace(/\D/g, "")})}
+                            />
                           </div>
                         </div>
                         <div className="space-y-2">
