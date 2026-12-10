@@ -15,7 +15,7 @@ import { TestMerchantAlert } from "./test-merchant-alert"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useMerchants } from "@/hooks/use-merchants"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { updateCorporateMerchant, toggleCorporateMerchant, deleteCorporateMerchant, adminResetPassword, CorporateMerchant, getBrands, setFeaturedBrands, setRestaurantListPin, Brand, FeaturedBrand } from "@/lib/api-client"
+import { updateCorporateMerchant, toggleCorporateMerchant, deleteCorporateMerchant, adminResetPassword, CorporateMerchant, getBrands, setFeaturedBrands, setRestaurantListPin, Brand, FeaturedBrand, RedemptionMethod } from "@/lib/api-client"
 import { SupabaseStorageService } from "@/lib/storage"
 import { useToast } from "@/hooks/use-toast"
 import { PakistaniPhoneInput } from "@/components/pakistani-phone-input"
@@ -63,6 +63,7 @@ export function AdminMerchants() {
     bannerUrl: "",
     termsAndConditions: "",
     redemptionFee: 0,
+    redemptionMethod: "standard" as RedemptionMethod,
   })
   const [isSaving, setIsSaving] = useState(false)
   const [isLogoUploading, setIsLogoUploading] = useState(false)
@@ -130,6 +131,7 @@ export function AdminMerchants() {
       bannerUrl: merchant.bannerUrl || "",
       termsAndConditions: merchant.termsAndConditions || "",
       redemptionFee: merchant.redemptionFee || 0,
+      redemptionMethod: merchant.redemptionMethod || "standard",
     })
     setIsEditOpen(true)
   }
@@ -662,6 +664,9 @@ export function AdminMerchants() {
                           <span className="font-medium">
                             PKR {merchant.redemptionFee ?? 0}
                           </span>
+                          {merchant.redemptionMethod === 'cashier_code' && (
+                            <Badge variant="secondary" className="ml-2">Cashier Code</Badge>
+                          )}
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2 max-w-[120px]">
@@ -906,6 +911,27 @@ export function AdminMerchants() {
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Redemption Method</Label>
+              <Select
+                value={editForm.redemptionMethod}
+                onValueChange={(value) => setEditForm({ ...editForm, redemptionMethod: value as RedemptionMethod })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="standard">Standard (branch approves QR scans)</SelectItem>
+                  <SelectItem value="cashier_code">Cashier Code (auto-redeem, student tells cashier a 5-char code)</SelectItem>
+                </SelectContent>
+              </Select>
+              {editForm.redemptionMethod === "cashier_code" && (
+                <p className="text-xs text-muted-foreground">
+                  Every QR scan at this merchant's branches is redeemed instantly. The student gets a code to read out; staff can check codes under Cashier Codes.
+                </p>
+              )}
             </div>
 
             <div className="space-y-2">

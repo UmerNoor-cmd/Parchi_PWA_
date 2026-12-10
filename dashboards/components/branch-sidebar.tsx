@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { CheckCircle, Ticket, History, LogOut, Loader2 } from "lucide-react"
+import { CheckCircle, Ticket, History, LogOut, Loader2, KeyRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 import { DASHBOARD_COLORS } from "@/lib/colors"
@@ -10,9 +10,11 @@ interface BranchSidebarProps {
   activeTab: string
   onTabChange: (tab: string) => void
   onLogout: () => void
+  /** Show the Cashier Codes tab (merchant on the Cashier Code method). */
+  showCashierCodes?: boolean
 }
 
-export function BranchSidebarContent({ activeTab, onTabChange, onLogout }: BranchSidebarProps) {
+export function BranchSidebarContent({ activeTab, onTabChange, onLogout, showCashierCodes }: BranchSidebarProps) {
   const colors = DASHBOARD_COLORS("branch")
   const [isLoggingOut, setIsLoggingOut] = useState(false)
 
@@ -35,6 +37,9 @@ export function BranchSidebarContent({ activeTab, onTabChange, onLogout }: Branc
       label: "Overview",
       icon: Ticket, // Using Ticket as a placeholder for Overview or I can import LayoutDashboard
     },
+    ...(showCashierCodes
+      ? [{ id: "cashier-codes", label: "Cashier Codes", icon: KeyRound }]
+      : []),
   ]
 
   return (
