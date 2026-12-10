@@ -92,9 +92,11 @@ export function BranchDashboard({ onLogout }: { onLogout: () => void }) {
       setQrSecondsLeft(null)
       return
     }
-    const expiresAt = new Date(activeQrRequest.expiresAt).getTime()
+    // localDeadline comes from the server's secondsLeft, not expiresAt, so a
+    // tablet with a wrong clock still gets the full countdown.
+    const deadline = activeQrRequest.localDeadline
     const tick = () => {
-      const left = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000))
+      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
       setQrSecondsLeft(left)
       if (left === 0 && !qrActionInFlightRef.current) {
         closeQrRequest("This request expired. Ask the student to scan the QR code again.")
@@ -170,18 +172,17 @@ export function BranchDashboard({ onLogout }: { onLogout: () => void }) {
       } catch {/* non-critical */}
     }
 
+    // Realtime needs the branch id from settings. If loading settings fails
+    // (flaky connection at page load), keep retrying: this used to give up
+    // silently and leave the branch with no QR popups until a reload.
+    let settingsRetryTimer: ReturnType<typeof setTimeout> | null = null
+    let settingsRetryDelayMs = 5000
+
     const initQr = async () => {
       try {
-        const [settings, existingPending] = await Promise.all([
-          getQrSettings(),
-          getPendingQrRequests().catch(() => [] as QrPendingRequest[]),
-        ])
+        const settings = await getQrSettings()
         if (cancelled) return
         setQrSettings(settings)
-
-        if (existingPending.length > 0) {
-          showPendingRequest(existingPending)
-        }
 
         // Subscribe — no server-side filter to avoid silent RLS drops; filter client-side
         const channel = supabase
@@ -220,11 +221,10 @@ export function BranchDashboard({ onLogout }: { onLogout: () => void }) {
           })
 
         realtimeChannelRef.current = channel
-
-        // Polling fallback — guarantees pickup even if Realtime drops
-        pollIntervalRef.current = setInterval(pollPendingRequests, 8000)
       } catch {
-        // Non-critical: branch may not have QR feature yet
+        if (cancelled) return
+        settingsRetryTimer = setTimeout(initQr, settingsRetryDelayMs)
+        settingsRetryDelayMs = Math.min(settingsRetryDelayMs * 2, 60000)
       }
     }
 
@@ -234,10 +234,15 @@ export function BranchDashboard({ onLogout }: { onLogout: () => void }) {
     }
     document.addEventListener('visibilitychange', handleVisibilityChange)
 
+    // Polling doesn't depend on settings, so it starts straight away and
+    // picks up requests even while realtime is unavailable.
+    pollPendingRequests()
+    pollIntervalRef.current = setInterval(pollPendingRequests, 8000)
     initQr()
 
     return () => {
       cancelled = true
+      if (settingsRetryTimer) clearTimeout(settingsRetryTimer)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       if (realtimeChannelRef.current) supabase.removeChannel(realtimeChannelRef.current)
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current)
