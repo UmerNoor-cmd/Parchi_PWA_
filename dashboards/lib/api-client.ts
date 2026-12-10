@@ -1186,6 +1186,7 @@ export interface StudentDetail extends Student {
 }
 
 export interface UpdateStudentAdminRequest {
+  parchiId?: string;
   firstName?: string;
   lastName?: string;
   email?: string;
