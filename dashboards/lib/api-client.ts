@@ -2944,6 +2944,14 @@ export interface QrPendingRequest {
   id: string;
   status: string;
   expiresAt: string;
+  /** Seconds left by the server's clock when it answered (absent on older backends). */
+  secondsLeft?: number;
+  /**
+   * When the request expires, in this device's Date.now() terms. Set by
+   * getPendingQrRequests from secondsLeft so a wrong device clock can't make a
+   * request look expired the moment it arrives.
+   */
+  localDeadline: number;
   createdAt: string;
   /** Whether approving now unlocks a loyalty bonus (absent on older backends). */
   bonus?: { isBonus: boolean; description: string | null };
@@ -2984,7 +2992,13 @@ export const updateQrSettings = async (qrAutoApprove: boolean): Promise<QrSettin
 
 export const getPendingQrRequests = async (): Promise<QrPendingRequest[]> => {
   const response = await apiRequest('/qr-redemptions/pending', { method: 'GET' });
-  return response.data;
+  const receivedAt = Date.now();
+  return (response.data ?? []).map((r: Omit<QrPendingRequest, 'localDeadline'>) => ({
+    ...r,
+    localDeadline: typeof r.secondsLeft === 'number'
+      ? receivedAt + r.secondsLeft * 1000
+      : new Date(r.expiresAt).getTime(),
+  }));
 };
 
 export interface QrApproveResult {
