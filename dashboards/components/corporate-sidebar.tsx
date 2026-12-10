@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { LayoutDashboard, Ticket, Store, BarChart3, LogOut, Loader2, User } from "lucide-react"
+import { LayoutDashboard, Ticket, Store, BarChart3, LogOut, Loader2, User, KeyRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 import { DASHBOARD_COLORS } from "@/lib/colors"
@@ -10,9 +10,11 @@ interface CorporateSidebarProps {
   activeTab: string
   onTabChange: (tab: string) => void
   onLogout: () => void
+  /** Show the Cashier Codes tab (merchant on the Cashier Code method). */
+  showCashierCodes?: boolean
 }
 
-export function CorporateSidebarContent({ activeTab, onTabChange, onLogout }: CorporateSidebarProps) {
+export function CorporateSidebarContent({ activeTab, onTabChange, onLogout, showCashierCodes }: CorporateSidebarProps) {
   const colors = DASHBOARD_COLORS("corporate")
   const [isLoggingOut, setIsLoggingOut] = useState(false)
 
@@ -45,6 +47,9 @@ export function CorporateSidebarContent({ activeTab, onTabChange, onLogout }: Co
       label: "Reports",
       icon: BarChart3,
     },
+    ...(showCashierCodes
+      ? [{ id: "cashier-codes", label: "Cashier Codes", icon: KeyRound }]
+      : []),
     {
       id: "profile",
       label: "Profile",

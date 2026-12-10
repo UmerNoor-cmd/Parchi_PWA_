@@ -1,5 +1,6 @@
 "use client"
 
+import { CashierCodes } from "@/components/cashier-codes"
 import { useState, useEffect, useRef, useCallback } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -59,6 +60,7 @@ export function BranchDashboard({ onLogout }: { onLogout: () => void }) {
 
   // QR state
   const [qrSettings, setQrSettings] = useState<QrSettings | null>(null)
+  const isCashierCodeBranch = qrSettings?.redemptionMethod === "cashier_code"
   const [activeQrRequest, setActiveQrRequest] = useState<QrPendingRequest | null>(null)
   const [isQrApprovalDialogOpen, setIsQrApprovalDialogOpen] = useState(false)
   const [isApprovingQr, setIsApprovingQr] = useState(false)
@@ -481,7 +483,7 @@ export function BranchDashboard({ onLogout }: { onLogout: () => void }) {
 
   return (
     <div className="flex min-h-screen bg-background">
-      <BranchSidebar activeTab={activeTab} onTabChange={setActiveTab} onLogout={onLogout} />
+      <BranchSidebar activeTab={activeTab} onTabChange={setActiveTab} onLogout={onLogout} showCashierCodes={isCashierCodeBranch} />
 
       <main className="flex-1 overflow-y-auto">
         <div className="p-4 md:p-8">
@@ -497,7 +499,7 @@ export function BranchDashboard({ onLogout }: { onLogout: () => void }) {
                 <SheetContent side="left" className="p-0 w-64">
                   <SheetTitle className="sr-only">Branch Menu</SheetTitle>
                   <SheetDescription className="sr-only">Navigation</SheetDescription>
-                  <BranchSidebarContent activeTab={activeTab} onTabChange={(tab) => {
+                  <BranchSidebarContent showCashierCodes={isCashierCodeBranch} activeTab={activeTab} onTabChange={(tab) => {
                     setActiveTab(tab)
                     document.dispatchEvent(new KeyboardEvent('keydown', { 'key': 'Escape' }));
                   }} onLogout={onLogout} />
@@ -512,6 +514,12 @@ export function BranchDashboard({ onLogout }: { onLogout: () => void }) {
             <h1 className="text-3xl font-bold" style={{ color: colors.primary }}>Branch Dashboard</h1>
             <p className="text-muted-foreground mt-1">Process student redemptions in real-time</p>
           </div>
+
+          {activeTab === "cashier-codes" && (
+            <div className="mb-8">
+              <CashierCodes scope="branch" primaryColor={colors.primary} />
+            </div>
+          )}
 
           {activeTab === "overview" && (
             <>
@@ -700,10 +708,10 @@ export function BranchDashboard({ onLogout }: { onLogout: () => void }) {
                       </CardTitle>
                       {qrSettings && (
                         <Badge
-                          className={`text-xs font-semibold ${qrSettings.qrAutoApprove ? "bg-green-100 text-green-700 border-green-300" : "bg-blue-100 text-blue-700 border-blue-300"}`}
+                          className={`text-xs font-semibold ${isCashierCodeBranch ? "bg-amber-100 text-amber-700 border-amber-300" : qrSettings.qrAutoApprove ? "bg-green-100 text-green-700 border-green-300" : "bg-blue-100 text-blue-700 border-blue-300"}`}
                           variant="outline"
                         >
-                          {qrSettings.qrAutoApprove ? "⚡ Auto-Approve" : "👁 Manual Approval"}
+                          {isCashierCodeBranch ? "🔑 Cashier Code" : qrSettings.qrAutoApprove ? "⚡ Auto-Approve" : "👁 Manual Approval"}
                         </Badge>
                       )}
                     </div>
@@ -712,7 +720,12 @@ export function BranchDashboard({ onLogout }: { onLogout: () => void }) {
                   <CardContent>
                     {qrSettings ? (
                       <div className="rounded-lg p-3 text-sm border" style={{ backgroundColor: `${colors.primary}08`, borderColor: `${colors.primary}20` }}>
-                        {qrSettings.qrAutoApprove ? (
+                        {isCashierCodeBranch ? (
+                          <div className="flex gap-2">
+                            <span className="text-amber-600 text-base">🔑</span>
+                            <p className="text-muted-foreground">Students who scan your QR are redeemed <strong>instantly</strong> and get a <strong>5-character code</strong>. Ask for the code at the counter and check it under <strong>Cashier Codes</strong>.</p>
+                          </div>
+                        ) : qrSettings.qrAutoApprove ? (
                           <div className="flex gap-2">
                             <span className="text-green-600 text-base">⚡</span>
                             <p className="text-muted-foreground">Students who scan your QR will be redeemed <strong>instantly</strong> — no action needed from you.</p>

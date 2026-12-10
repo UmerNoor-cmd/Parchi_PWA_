@@ -1,5 +1,6 @@
 "use client"
 
+import { CashierCodes } from "@/components/cashier-codes"
 import { useState, useEffect } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -99,6 +100,7 @@ export function CorporateDashboard({ onLogout }: { onLogout: () => void }) {
   const [payablesStats, setPayablesStats] = useState<DashboardStats | null>(null)
   const [isPayablesLoading, setIsPayablesLoading] = useState(true)
   const [merchantProfile, setMerchantProfile] = useState<any>(null)
+  const isCashierCodeMerchant = merchantProfile?.redemptionMethod === "cashier_code"
 
   const { user } = useAuth()
   const colors = DASHBOARD_COLORS("corporate")
@@ -258,7 +260,7 @@ export function CorporateDashboard({ onLogout }: { onLogout: () => void }) {
 
   return (
     <div className="flex min-h-screen bg-background">
-      <CorporateSidebar activeTab={activeTab} onTabChange={handleTabChange} onLogout={onLogout} />
+      <CorporateSidebar activeTab={activeTab} onTabChange={handleTabChange} onLogout={onLogout} showCashierCodes={isCashierCodeMerchant} />
 
       <main className="flex-1 overflow-y-auto">
         <div className="p-4 md:p-8">
@@ -274,7 +276,7 @@ export function CorporateDashboard({ onLogout }: { onLogout: () => void }) {
                 <SheetContent side="left" className="p-0 w-64">
                   <SheetTitle className="sr-only">Corporate Menu</SheetTitle>
                   <SheetDescription className="sr-only">Navigation</SheetDescription>
-                  <CorporateSidebarContent activeTab={activeTab} onTabChange={(tab) => {
+                  <CorporateSidebarContent showCashierCodes={isCashierCodeMerchant} activeTab={activeTab} onTabChange={(tab) => {
                     handleTabChange(tab)
                     document.dispatchEvent(new KeyboardEvent('keydown', { 'key': 'Escape' }));
                   }} onLogout={onLogout} />
@@ -568,6 +570,10 @@ export function CorporateDashboard({ onLogout }: { onLogout: () => void }) {
           {activeTab === "branches" && <CorporateBranches />}
 
           {activeTab === "profile" && <CorporateProfile />}
+
+          {activeTab === "cashier-codes" && (
+            <CashierCodes scope="merchant" merchantId={user?.merchant?.id} primaryColor={colors.primary} />
+          )}
 
           {activeTab === "reports" && (
             <Card>

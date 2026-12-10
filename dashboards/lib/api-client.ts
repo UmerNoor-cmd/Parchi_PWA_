@@ -66,7 +66,52 @@ export interface CorporateMerchant {
   bannerUrl: string | null;
   termsAndConditions: string | null;
   redemptionFee?: number;
+  /** 'standard' or 'cashier_code' (QR auto-redeem + 5-char code for the cashier). */
+  redemptionMethod?: RedemptionMethod;
   restaurantListPinnedPosition?: number | null;
+}
+
+export type RedemptionMethod = 'standard' | 'cashier_code'
+
+export interface CashierCodeEntry {
+  redemptionId: string
+  code: string
+  createdAt: string
+  isBonusApplied: boolean
+  bonusDiscountApplied: number | null
+  student: { parchiId: string | null; name: string; university: string | null }
+  offer: { id: string; title: string; formattedDiscount: string } | null
+  branch: { id: string; branchName: string }
+  merchant: { id: string; businessName: string }
+}
+
+export interface CashierCodesResponse {
+  items: CashierCodeEntry[]
+  pagination: { page: number; limit: number; total: number; totalPages: number }
+}
+
+export interface CashierCodesQuery {
+  code?: string
+  branchId?: string
+  merchantId?: string
+  from?: string
+  to?: string
+  page?: number
+  limit?: number
+}
+
+/**
+ * Cashier codes issued under the Cashier Code redemption method. The backend
+ * scopes results to the caller (branch, merchant or admin).
+ */
+export async function getCashierCodes(query: CashierCodesQuery = {}): Promise<CashierCodesResponse> {
+  const params = new URLSearchParams()
+  Object.entries(query).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') params.set(k, String(v))
+  })
+  const qs = params.toString()
+  const response = await apiRequest(`/qr-redemptions/codes${qs ? `?${qs}` : ''}`, { method: 'GET' })
+  return response.data
 }
 
 export interface CorporateMerchantsResponse {
@@ -627,6 +672,7 @@ export interface UpdateMerchantRequest {
   isActive?: boolean
   verificationStatus?: 'pending' | 'approved' | 'rejected' | 'expired'
   redemptionFee?: number
+  redemptionMethod?: RedemptionMethod
 }
 
 // Branch Management API Functions
@@ -2939,6 +2985,8 @@ export interface QrSettings {
   branchName: string;
   qrAutoApprove: boolean;
   qrDeepLink: string;
+  /** 'cashier_code' = scans auto-redeem and the student reads a code. */
+  redemptionMethod?: RedemptionMethod;
 }
 
 export interface QrPendingRequest {

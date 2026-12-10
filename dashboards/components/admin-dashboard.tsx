@@ -1,5 +1,6 @@
 "use client"
 
+import { CashierCodes } from "@/components/cashier-codes"
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -969,6 +970,8 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
           {activeTab === "branches" && <AdminBranches />}
 
           {activeTab === "qr-codes" && <AdminQrCodes />}
+
+          {activeTab === "cashier-codes" && <CashierCodes scope="admin" />}
 
           {activeTab === "offers" && <AdminOffers />}
 

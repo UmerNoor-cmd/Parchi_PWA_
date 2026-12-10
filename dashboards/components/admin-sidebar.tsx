@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { LayoutDashboard, Users, FileText, LogOut, CheckCircle2, ShoppingCart, Loader2, Store, Bell, UserX, Settings, TrendingUp, Activity, Briefcase, QrCode, Tag, Inbox, Ticket, Images } from "lucide-react"
+import { LayoutDashboard, Users, FileText, LogOut, CheckCircle2, ShoppingCart, Loader2, Store, Bell, UserX, Settings, TrendingUp, Activity, Briefcase, QrCode, Tag, Inbox, Ticket, Images, KeyRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 import { DASHBOARD_COLORS } from "@/lib/colors"
@@ -80,6 +80,11 @@ export function AdminSidebarContent({ activeTab, onTabChange, onLogout }: AdminS
       id: "qr-codes",
       label: "QR Codes",
       icon: QrCode,
+    },
+    {
+      id: "cashier-codes",
+      label: "Cashier Codes",
+      icon: KeyRound,
     },
     {
       id: "offers",
