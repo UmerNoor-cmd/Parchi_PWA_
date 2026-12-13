@@ -189,4 +189,35 @@ export class SupabaseStorageService {
       throw new Error('Failed to upload ad image')
     }
   }
+
+  /** PARCH-7: mp4 for a video ad slide. Size/codec are checked before this. */
+  static async uploadAdVideo(file: File): Promise<string> {
+    const filePath = `ads/videos/ad-${Date.now()}.mp4`
+    const { error } = await supabase.storage.from(this.BUCKET_NAME).upload(filePath, file, {
+      // Ads are replaced by uploading a new file, never overwritten in place.
+      cacheControl: '31536000',
+      contentType: 'video/mp4',
+      upsert: false,
+    })
+    if (error) {
+      console.error('Failed to upload ad video:', error)
+      throw new Error(`Failed to upload video: ${error.message}`)
+    }
+    return supabase.storage.from(this.BUCKET_NAME).getPublicUrl(filePath).data.publicUrl
+  }
+
+  /** Poster frame grabbed from a video ad in the browser. */
+  static async uploadAdPoster(blob: Blob): Promise<string> {
+    const filePath = `ads/ad-poster-${Date.now()}.jpg`
+    const { error } = await supabase.storage.from(this.BUCKET_NAME).upload(filePath, blob, {
+      cacheControl: '31536000',
+      contentType: 'image/jpeg',
+      upsert: false,
+    })
+    if (error) {
+      console.error('Failed to upload ad poster:', error)
+      throw new Error('Failed to upload poster')
+    }
+    return supabase.storage.from(this.BUCKET_NAME).getPublicUrl(filePath).data.publicUrl
+  }
 }

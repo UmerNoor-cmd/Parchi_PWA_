@@ -3184,11 +3184,17 @@ export const getAdminEventTicketSales = async (): Promise<AdminEventTicketSale[]
 
 // ── Home ads (auto-rotating carousel under Top Brands in the student app) ────
 
+export type AdMediaType = 'image' | 'video';
+
 export interface AdminAd {
   id: string;
   title: string;
+  /** Banner image; for video ads, the poster frame. */
   imageUrl: string;
   linkUrl: string | null;
+  mediaType: AdMediaType;
+  videoUrl: string | null;
+  videoDurationMs: number | null;
   isActive: boolean;
   displayOrder: number;
   startsAt: string | null;
@@ -3201,6 +3207,9 @@ export interface AdminAdInput {
   title: string;
   imageUrl: string;
   linkUrl?: string | null;
+  mediaType?: AdMediaType;
+  videoUrl?: string | null;
+  videoDurationMs?: number | null;
   isActive?: boolean;
   displayOrder?: number;
   startsAt?: string | null;
