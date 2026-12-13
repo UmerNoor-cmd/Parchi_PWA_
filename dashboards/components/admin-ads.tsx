@@ -28,6 +28,7 @@ import {
   ArrowDown,
   ImageIcon,
   Timer,
+  Video,
 } from 'lucide-react'
 import { useAdminAds } from '@/hooks/use-ads'
 import {
@@ -37,15 +38,28 @@ import {
   getAppConfig,
   updateAppConfig,
   type AdminAd,
+  type AdMediaType,
 } from '@/lib/api-client'
 import { SupabaseStorageService } from '@/lib/storage'
+import {
+  AD_VIDEO_MAX_BYTES,
+  AD_VIDEO_MAX_DURATION_MS,
+  capturePosterFrame,
+  checkVideoFile,
+  formatDuration,
+  loadVideoMetadata,
+} from '@/lib/ad-video'
 
 // Must match the AspectRatio of the carousel in the student app.
 const AD_ASPECT_RATIO = 3.2
 
 interface AdFormState {
   title: string
+  mediaType: AdMediaType
+  /** Image ads: the banner. Video ads: the poster (optional; grabbed from the clip if empty). */
   imageUrl: string
+  videoUrl: string
+  videoDurationMs: number | null
   linkUrl: string
   startsAt: string // datetime-local value (local time)
   endsAt: string
@@ -55,7 +69,10 @@ interface AdFormState {
 
 const EMPTY_FORM: AdFormState = {
   title: '',
+  mediaType: 'image',
   imageUrl: '',
+  videoUrl: '',
+  videoDurationMs: null,
   linkUrl: '',
   startsAt: '',
   endsAt: '',
@@ -88,6 +105,15 @@ function isValidHttpsUrl(value: string): boolean {
   }
 }
 
+function isMp4Url(value: string): boolean {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && /\.mp4$/i.test(url.pathname)
+  } catch {
+    return false
+  }
+}
+
 /** Whether students currently see the ad (live toggle + schedule window). */
 function scheduleStatus(ad: AdminAd): 'hidden' | 'scheduled' | 'expired' | 'live' {
   if (!ad.isActive) return 'hidden'
@@ -112,9 +138,11 @@ export default function AdminAds() {
   const [form, setForm] = useState<AdFormState>(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [uploadingVideo, setUploadingVideo] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [reordering, setReordering] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const videoInputRef = useRef<HTMLInputElement>(null)
 
   const [interval, setIntervalValue] = useState('')
   const [savedInterval, setSavedInterval] = useState<number | null>(null)
@@ -159,7 +187,10 @@ export default function AdminAds() {
     setEditing(ad)
     setForm({
       title: ad.title,
+      mediaType: ad.mediaType ?? 'image',
       imageUrl: ad.imageUrl,
+      videoUrl: ad.videoUrl ?? '',
+      videoDurationMs: ad.videoDurationMs ?? null,
       linkUrl: ad.linkUrl ?? '',
       startsAt: toLocalInput(ad.startsAt),
       endsAt: toLocalInput(ad.endsAt),
@@ -195,18 +226,100 @@ export default function AdminAds() {
     }
   }
 
+  const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (videoInputRef.current) videoInputRef.current.value = ''
+    if (!file) return
+
+    setUploadingVideo(true)
+    try {
+      const check = await checkVideoFile(file)
+      if (check.error) {
+        toast.error(check.error)
+        return
+      }
+      if (check.warning) toast.message(check.warning)
+
+      // Grab the poster from the local file (no CORS involved) unless the admin
+      // already picked one.
+      let posterUrl: string | null = null
+      if (!form.imageUrl) {
+        const local = URL.createObjectURL(file)
+        try {
+          posterUrl = await SupabaseStorageService.uploadAdPoster(await capturePosterFrame(local))
+        } catch (err) {
+          console.warn('Poster capture failed', err)
+        } finally {
+          URL.revokeObjectURL(local)
+        }
+      }
+      const url = await SupabaseStorageService.uploadAdVideo(file)
+      setForm((prev) => ({
+        ...prev,
+        videoUrl: url,
+        videoDurationMs: check.durationMs ?? null,
+        imageUrl: prev.imageUrl || posterUrl || '',
+      }))
+      toast.success('Video uploaded')
+    } catch (err) {
+      toast.error(extractError(err, 'Failed to upload video'))
+    } finally {
+      setUploadingVideo(false)
+    }
+  }
+
+  /** For pasted video links: fill in the length and, if possible, a poster. */
+  const resolveLinkedVideo = async (
+    videoUrl: string,
+    current: AdFormState,
+  ): Promise<{ imageUrl: string; videoDurationMs: number | null }> => {
+    let videoDurationMs = current.videoDurationMs
+    let imageUrl = current.imageUrl
+    if (!videoDurationMs) {
+      try {
+        const video = await loadVideoMetadata(videoUrl)
+        const ms = Math.round(video.duration * 1000)
+        if (isFinite(ms) && ms > 0) videoDurationMs = ms
+      } catch {
+        throw new Error('That video link could not be played in this browser. Check it is a public H.264 .mp4.')
+      }
+    }
+    if (videoDurationMs && videoDurationMs > AD_VIDEO_MAX_DURATION_MS) {
+      throw new Error(`Video is ${Math.round(videoDurationMs / 1000)}s long; keep ads under ${AD_VIDEO_MAX_DURATION_MS / 1000}s.`)
+    }
+    if (!imageUrl) {
+      try {
+        imageUrl = await SupabaseStorageService.uploadAdPoster(await capturePosterFrame(videoUrl, true))
+      } catch {
+        throw new Error("Couldn't grab a poster from that link (the host blocks it). Upload a poster image.")
+      }
+    }
+    return { imageUrl, videoDurationMs }
+  }
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
 
     const title = form.title.trim()
-    const imageUrl = form.imageUrl.trim()
+    let imageUrl = form.imageUrl.trim()
     const linkUrl = form.linkUrl.trim()
+    const isVideo = form.mediaType === 'video'
+    const videoUrl = form.videoUrl.trim()
+    let videoDurationMs = form.videoDurationMs
 
     if (!title) {
       toast.error('Name is required')
       return
     }
-    if (!isValidHttpsUrl(imageUrl)) {
+    if (isVideo && !isMp4Url(videoUrl)) {
+      toast.error('Upload a video or paste an https link ending in .mp4')
+      return
+    }
+    if (imageUrl && !isValidHttpsUrl(imageUrl)) {
+      toast.error(isVideo ? 'Poster must be a URL starting with https://' : 'Upload an image or paste a URL starting with https://')
+      return
+    }
+    if (!isVideo && !imageUrl) {
       toast.error('Upload an image or paste a URL starting with https://')
       return
     }
@@ -226,9 +339,18 @@ export default function AdminAds() {
 
     setSaving(true)
     try {
+      if (isVideo && (!imageUrl || !videoDurationMs)) {
+        const resolved = await resolveLinkedVideo(videoUrl, { ...form, imageUrl })
+        imageUrl = resolved.imageUrl
+        videoDurationMs = resolved.videoDurationMs
+        setForm((prev) => ({ ...prev, imageUrl, videoDurationMs }))
+      }
       const payload = {
         title,
         imageUrl,
+        mediaType: form.mediaType,
+        videoUrl: isVideo ? videoUrl : null,
+        videoDurationMs: isVideo ? videoDurationMs : null,
         isActive: form.isActive,
         displayOrder: isNaN(displayOrder) ? 0 : displayOrder,
       }
@@ -411,8 +533,20 @@ export default function AdminAds() {
                     className="w-64 rounded-xl overflow-hidden bg-muted flex items-center justify-center shrink-0"
                     style={{ aspectRatio: AD_ASPECT_RATIO }}
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={ad.imageUrl} alt={ad.title} className="w-full h-full object-cover" />
+                    {ad.mediaType === 'video' && ad.videoUrl ? (
+                      <video
+                        src={ad.videoUrl}
+                        poster={ad.imageUrl}
+                        className="w-full h-full object-cover"
+                        muted
+                        loop
+                        autoPlay
+                        playsInline
+                      />
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={ad.imageUrl} alt={ad.title} className="w-full h-full object-cover" />
+                    )}
                   </div>
 
                   <div className="flex-1 min-w-0 space-y-1">
@@ -422,6 +556,11 @@ export default function AdminAds() {
                       <span className={`text-xs px-2 py-0.5 rounded font-medium ${badge.className}`}>
                         {badge.label}
                       </span>
+                      {ad.mediaType === 'video' && (
+                        <span className="text-xs px-2 py-0.5 rounded font-medium bg-purple-100 text-purple-800 flex items-center gap-1">
+                          <Video className="h-3 w-3" /> Video {formatDuration(ad.videoDurationMs)}
+                        </span>
+                      )}
                     </div>
                     <div className="flex flex-col gap-1 text-xs text-muted-foreground">
                       {(ad.startsAt || ad.endsAt) && (
@@ -487,7 +626,7 @@ export default function AdminAds() {
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit Ad' : 'Add Ad'}</DialogTitle>
             <DialogDescription>
-              Use a 3.2:1 image (e.g. 1600×500). Anything else gets cropped to fit.
+              Use 3.2:1 media (e.g. 1600×500). Anything else gets cropped to fit.
             </DialogDescription>
           </DialogHeader>
 
@@ -505,7 +644,104 @@ export default function AdminAds() {
             </div>
 
             <div className="space-y-2">
-              <Label>Image *</Label>
+              <Label>Type</Label>
+              <div className="grid grid-cols-2 gap-2">
+                {(['image', 'video'] as const).map((type) => (
+                  <Button
+                    key={type}
+                    type="button"
+                    variant={form.mediaType === type ? 'default' : 'outline'}
+                    onClick={() => setForm({ ...form, mediaType: type })}
+                  >
+                    {type === 'image' ? <ImageIcon className="h-4 w-4 mr-2" /> : <Video className="h-4 w-4 mr-2" />}
+                    {type === 'image' ? 'Image' : 'Video'}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            {form.mediaType === 'video' && (
+              <div className="space-y-2">
+                <Label>Video *</Label>
+                <div
+                  className="relative w-full rounded-xl overflow-hidden bg-muted flex items-center justify-center"
+                  style={{ aspectRatio: AD_ASPECT_RATIO }}
+                >
+                  {form.videoUrl ? (
+                    <>
+                      <video
+                        key={form.videoUrl}
+                        src={form.videoUrl}
+                        poster={form.imageUrl || undefined}
+                        className="w-full h-full object-cover"
+                        muted
+                        loop
+                        autoPlay
+                        playsInline
+                        controls
+                        onLoadedMetadata={(e) => {
+                          const ms = Math.round(e.currentTarget.duration * 1000)
+                          if (isFinite(ms) && ms > 0) setForm((prev) => ({ ...prev, videoDurationMs: ms }))
+                        }}
+                        onError={() => toast.error('This video does not play here. Use a public H.264 .mp4.')}
+                      />
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="secondary"
+                        className="absolute top-2 right-2 h-7 w-7"
+                        onClick={() => setForm({ ...form, videoUrl: '', videoDurationMs: null })}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </>
+                  ) : (
+                    <Video className="h-6 w-6 text-muted-foreground" />
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    ref={videoInputRef}
+                    type="file"
+                    accept="video/mp4,.mp4"
+                    className="hidden"
+                    onChange={handleVideoUpload}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={uploadingVideo}
+                    onClick={() => videoInputRef.current?.click()}
+                  >
+                    {uploadingVideo ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <Upload className="h-4 w-4 mr-2" />
+                    )}
+                    {uploadingVideo ? 'Uploading...' : 'Upload'}
+                  </Button>
+                  <Input
+                    value={form.videoUrl}
+                    onChange={(e) => setForm({ ...form, videoUrl: e.target.value, videoDurationMs: null })}
+                    placeholder="or paste an .mp4 link (https://...)"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  MP4 (H.264), up to {AD_VIDEO_MAX_BYTES / (1024 * 1024)} MB and {AD_VIDEO_MAX_DURATION_MS / 1000}s.
+                  Plays muted and looping; the carousel moves on when it ends.
+                  {form.videoDurationMs ? ` Length: ${formatDuration(form.videoDurationMs)}.` : ''}
+                </p>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <Label>{form.mediaType === 'video' ? 'Poster' : 'Image *'}</Label>
+              {form.mediaType === 'video' && (
+                <p className="text-xs text-muted-foreground">
+                  Shown while the video loads, if it can&apos;t play, and on app versions without video.
+                  Leave empty to use a frame from the video.
+                </p>
+              )}
               {form.imageUrl && (
                 <div
                   className="relative w-full rounded-xl overflow-hidden bg-muted"
@@ -556,7 +792,7 @@ export default function AdminAds() {
                 <Input
                   value={form.imageUrl}
                   onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-                  placeholder="or paste an image URL (https://...)"
+                  placeholder={form.mediaType === 'video' ? 'optional poster URL (https://...)' : 'or paste an image URL (https://...)'}
                 />
               </div>
             </div>
@@ -616,7 +852,7 @@ export default function AdminAds() {
               <Button type="button" variant="outline" disabled={saving} onClick={() => setDialogOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={saving || uploading}>
+              <Button type="submit" disabled={saving || uploading || uploadingVideo}>
                 {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                 {editing ? 'Save changes' : 'Create ad'}
               </Button>
