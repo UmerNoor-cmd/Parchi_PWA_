@@ -839,7 +839,7 @@ export interface Offer {
   title: string;
   description: string | null;
   imageUrl: string | null;
-  discountType: 'percentage' | 'fixed' | 'item';
+  discountType: 'percentage' | 'fixed' | 'item' | 'deal';
   discountValue: number;
   minOrderValue: number;
   maxDiscountAmount: number | null;
@@ -976,7 +976,7 @@ export interface CreateOfferRequest {
   title: string;
   description?: string;
   imageUrl?: string;
-  discountType: 'percentage' | 'fixed' | 'item';
+  discountType: 'percentage' | 'fixed' | 'item' | 'deal';
   discountValue: number;
   minOrderValue?: number;
   maxDiscountAmount?: number;
@@ -999,7 +999,7 @@ export interface UpdateOfferRequest {
   title?: string;
   description?: string;
   imageUrl?: string;
-  discountType?: 'percentage' | 'fixed' | 'item';
+  discountType?: 'percentage' | 'fixed' | 'item' | 'deal';
   discountValue?: number;
   minOrderValue?: number;
   maxDiscountAmount?: number;

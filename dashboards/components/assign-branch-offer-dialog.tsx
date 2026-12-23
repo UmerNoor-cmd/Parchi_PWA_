@@ -20,15 +20,10 @@ import {
   assignBranchOffers,
   getOffers,
 } from "@/lib/api-client"
+import { formatOfferDiscount } from "@/lib/offer-discount"
 
 function formatOfferLabel(offer: Offer) {
-  const discount =
-    offer.discountType === "percentage"
-      ? `${offer.discountValue}%`
-      : offer.discountType === "item"
-        ? offer.additionalItem || "Free item"
-        : `Rs. ${offer.discountValue}`
-  return `${offer.title} (${discount})`
+  return `${offer.title} (${formatOfferDiscount(offer)})`
 }
 
 function isOfferRedeemableNow(offer: Offer) {

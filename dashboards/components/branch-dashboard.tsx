@@ -26,6 +26,7 @@ import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from 
 import { Menu } from "lucide-react"
 import { getStudentByParchiId, createRedemption, rejectRedemptionAttempt, StudentVerificationResponse, getDailyRedemptionStats, DailyRedemptionStats, getDailyRedemptionDetails, DailyRedemptionDetail, getAggregatedRedemptionStats, AggregatedStats, getQrSettings, getPendingQrRequests, approveQrRequest, rejectQrRequest, QrSettings, QrPendingRequest, ApiError } from "@/lib/api-client"
 import { supabase } from "@/lib/supabase"
+import { formatOfferDiscount } from "@/lib/offer-discount"
 import { toast } from "sonner"
 
 const colors = DASHBOARD_COLORS("branch")
@@ -1037,7 +1038,7 @@ export function BranchDashboard({ onLogout }: { onLogout: () => void }) {
                             <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{offer.description}</p>
                             <div className="flex items-center justify-between mt-2">
                               <p className="text-xs font-bold" style={{ color: colors.primary }}>
-                                {offer.discountType === 'item' ? offer.additionalItem : `${offer.discountValue}${offer.discountType === 'percentage' ? '% OFF' : ' PKR OFF'}`}
+                                {offer.discountType === 'item' || offer.discountType === 'deal' ? formatOfferDiscount(offer) : `${offer.discountValue}${offer.discountType === 'percentage' ? '% OFF' : ' PKR OFF'}`}
                               </p>
                               {offer.isBonus && (
                                 <Badge className="h-5 text-[10px] bg-yellow-500 hover:bg-yellow-500 text-white border-0">
@@ -1059,12 +1060,13 @@ export function BranchDashboard({ onLogout }: { onLogout: () => void }) {
                         <p className="text-sm text-muted-foreground mt-1">{applicableOffer?.description}</p>
                         <p className={`text-sm font-semibold mt-2 ${applicableOffer?.isBonus ? 'text-orange-600 text-base' : ''
                           }`} style={{ color: applicableOffer?.isBonus ? undefined : colors.primary }}>
-                          {applicableOffer?.additionalItem && (
+                          {applicableOffer?.discountType === 'deal' && <span>{formatOfferDiscount(applicableOffer)}</span>}
+                          {applicableOffer?.discountType !== 'deal' && applicableOffer?.additionalItem && (
                             <span className="block flex items-center gap-2 mb-1">
                               <span>🎁 {applicableOffer.additionalItem}</span>
                             </span>
                           )}
-                          {(applicableOffer?.discountValue > 0 || !applicableOffer?.additionalItem) && (
+                          {applicableOffer?.discountType !== 'deal' && (applicableOffer?.discountValue > 0 || !applicableOffer?.additionalItem) && (
                             <span>
                               {applicableOffer?.discountValue}{applicableOffer?.discountType === 'percentage' ? '% OFF' : ' PKR OFF'}
                             </span>

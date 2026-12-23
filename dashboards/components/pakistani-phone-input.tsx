@@ -2,7 +2,7 @@
 
 import { useRef } from "react"
 import { Input } from "@/components/ui/input"
-import { buildPakistaniPhone, splitPakistaniPhone } from "@/lib/pakistani-phone"
+import { buildPakistaniPhone, phonePrefixLength, phoneSuffixLength, splitPakistaniPhone } from "@/lib/pakistani-phone"
 
 interface PakistaniPhoneInputProps {
   id?: string
@@ -22,10 +22,12 @@ export function PakistaniPhoneInput({
   const suffixRef = useRef<HTMLInputElement>(null)
 
   const handlePrefixChange = (rawValue: string) => {
-    const nextPrefix = rawValue.replace(/\D/g, "").slice(0, 4)
+    const digits = rawValue.replace(/\D/g, "")
+    const nextPrefix = digits.slice(0, phonePrefixLength(digits))
     onChange(buildPakistaniPhone(nextPrefix, suffix))
 
-    if (nextPrefix.length === 4) {
+    // Only jump ahead while typing forwards, not when deleting
+    if (nextPrefix.length === phonePrefixLength(nextPrefix) && nextPrefix.length > prefix.length) {
       suffixRef.current?.focus()
     }
   }
@@ -58,7 +60,7 @@ export function PakistaniPhoneInput({
             prefixRef.current?.focus()
           }
         }}
-        maxLength={7}
+        maxLength={phoneSuffixLength(prefix)}
         className="flex-1"
         required={required}
       />
