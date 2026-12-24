@@ -29,6 +29,8 @@ import {
   getFeaturedOffers, setFeaturedOffers,
   getAllAdminOffers, reviewAdminOffer
 } from "@/lib/api-client"
+import { DealFields } from "@/components/deal-fields"
+import { changeDiscountType, formatOfferDiscount, getOfferRewardError } from "@/lib/offer-discount"
 import { SupabaseStorageService } from "@/lib/storage"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
@@ -374,11 +376,13 @@ export function AdminOffers() {
       toast.error("Please select a merchant")
       return
     }
-    const isItemType = formData.discountType === 'item';
-    const hasRequiredValue = isItemType ? !!formData.additionalItem : (formData.discountValue !== undefined && formData.discountValue !== null && formData.discountValue > 0);
-
-    if (!formData.title || !hasRequiredValue || !formData.validFrom || !formData.validUntil) {
-      toast.error(isItemType ? "Please fill in title and additional item" : "Please fill in all required fields")
+    if (!formData.title || !formData.validFrom || !formData.validUntil) {
+      toast.error("Please fill in all required fields")
+      return
+    }
+    const rewardError = getOfferRewardError(formData)
+    if (rewardError) {
+      toast.error(rewardError)
       return
     }
 
@@ -600,7 +604,7 @@ export function AdminOffers() {
                   <Label>Discount Type</Label>
                   <Select
                     value={formData.discountType}
-                    onValueChange={(val: any) => setFormData(p => ({ ...p, discountType: val }))}
+                    onValueChange={(val: any) => setFormData(p => changeDiscountType(p, val))}
                   >
                     <SelectTrigger>
                       <SelectValue />
@@ -609,13 +613,22 @@ export function AdminOffers() {
                       <SelectItem value="percentage">Percentage (%)</SelectItem>
                       <SelectItem value="fixed">Flat Amount (PKR)</SelectItem>
                       <SelectItem value="item">Free Item</SelectItem>
+                      <SelectItem value="deal">Deal (bundle at a set price)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4 col-span-2">
-                {formData.discountType === 'item' ? (
+                {formData.discountType === 'deal' ? (
+                  <DealFields
+                    title={formData.title}
+                    price={formData.discountValue}
+                    items={formData.additionalItem}
+                    onPriceChange={(discountValue) => setFormData(p => ({ ...p, discountValue }))}
+                    onItemsChange={(additionalItem) => setFormData(p => ({ ...p, additionalItem }))}
+                  />
+                ) : formData.discountType === 'item' ? (
                   <div className="space-y-2 col-span-2">
                     <Label>Additional Item *</Label>
                     <Input
@@ -897,8 +910,7 @@ export function AdminOffers() {
                           {offer.merchant?.businessName || offer.merchant?.business_name || 'Unknown'}
                         </TableCell>
                         <TableCell>
-                          {offer.discountType === 'percentage' ? `${offer.discountValue}%` : `Rs. ${offer.discountValue}`}
-                          {offer.discountType === 'item' && ` (${offer.additionalItem})`}
+                          {formatOfferDiscount(offer)}
                         </TableCell>
                         <TableCell>
                           <div className="text-xs">
@@ -1122,8 +1134,7 @@ export function AdminOffers() {
                                 <TableRow key={offer.id}>
                                   <TableCell className="font-medium">{offer.title}</TableCell>
                                   <TableCell>
-                                    {offer.discountType === 'percentage' ? `${offer.discountValue}%` :
-                                     offer.discountType === 'item' ? (offer.additionalItem || 'Free item') : `Rs. ${offer.discountValue}`}
+                                    {formatOfferDiscount(offer)}
                                   </TableCell>
                                   <TableCell className="text-sm text-muted-foreground">
                                     {formatOfferSchedule(offer)}
@@ -1376,7 +1387,7 @@ export function AdminOffers() {
                                 <div className="flex-1 min-w-0">
                                   <div className="font-medium text-sm truncate">{offer.title}</div>
                                   <div className="text-xs text-muted-foreground truncate">
-                                    {offer.merchant?.businessName} · {offer.discountType === 'percentage' ? `${offer.discountValue}% off` : offer.discountType === 'item' ? offer.additionalItem : `Rs. ${offer.discountValue} off`}
+                                    {offer.merchant?.businessName} · {formatOfferDiscount(offer)}
                                   </div>
                                 </div>
                                 {featuredOffers.find(f => f.offer.id === offer.id) && (
@@ -1427,7 +1438,7 @@ export function AdminOffers() {
                         <div className="flex-1 min-w-0">
                           <div className="font-medium text-sm truncate">{item.offer.title}</div>
                           <div className="text-xs text-muted-foreground truncate">
-                            {item.offer.merchant?.businessName} · {item.offer.discountType === 'percentage' ? `${item.offer.discountValue}% off` : item.offer.discountType === 'item' ? item.offer.additionalItem : `Rs. ${item.offer.discountValue} off`}
+                            {item.offer.merchant?.businessName} · {formatOfferDiscount(item.offer)}
                           </div>
                         </div>
 

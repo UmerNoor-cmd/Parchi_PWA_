@@ -31,6 +31,8 @@ import {
   BranchAssignment
   // getBranchBonusSettings, updateBranchBonusSettings, BonusSettings — bonus settings UI disabled, see below
 } from "@/lib/api-client"
+import { DealFields } from "@/components/deal-fields"
+import { changeDiscountType, formatOfferDiscount, getOfferRewardError } from "@/lib/offer-discount"
 import { SupabaseStorageService } from "@/lib/storage"
 import { toast } from "sonner"
 import { useAuth } from "@/contexts/AuthContext"
@@ -169,16 +171,13 @@ export function CorporateOffers() {
   }
 
   const handleCreateOffer = async () => {
-    const isItemType = formData.discountType === 'item';
-    const hasRequiredValue = isItemType ? !!formData.additionalItem : (formData.discountValue !== undefined && formData.discountValue !== null && formData.discountValue > 0);
-
-    if (!formData.title || !hasRequiredValue || !formData.validFrom || !formData.validUntil) {
-      toast.error(isItemType ? "Please fill in title and additional item" : "Please fill in all required fields")
+    if (!formData.title || !formData.validFrom || !formData.validUntil) {
+      toast.error("Please fill in all required fields")
       return
     }
-
-    if (!isItemType && formData.discountValue! < 0) {
-      toast.error("Discount value cannot be negative")
+    const rewardError = getOfferRewardError(formData)
+    if (rewardError) {
+      toast.error(rewardError)
       return
     }
 
@@ -502,7 +501,7 @@ export function CorporateOffers() {
                   <Label>Discount Type</Label>
                   <Select
                     value={formData.discountType}
-                    onValueChange={(val: any) => setFormData({ ...formData, discountType: val })}
+                    onValueChange={(val: any) => setFormData(changeDiscountType(formData, val))}
                   >
                     <SelectTrigger>
                       <SelectValue />
@@ -511,6 +510,7 @@ export function CorporateOffers() {
                       <SelectItem value="percentage">Percentage (%)</SelectItem>
                       <SelectItem value="fixed">Flat Amount (PKR)</SelectItem>
                       <SelectItem value="item">Free Item</SelectItem>
+                      <SelectItem value="deal">Deal (bundle at a set price)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -518,7 +518,15 @@ export function CorporateOffers() {
 
               {/* Conditional Fields for Item or Value */}
               <div className="grid grid-cols-2 gap-4">
-                {formData.discountType === 'item' ? (
+                {formData.discountType === 'deal' ? (
+                  <DealFields
+                    title={formData.title}
+                    price={formData.discountValue}
+                    items={formData.additionalItem}
+                    onPriceChange={(discountValue) => setFormData({ ...formData, discountValue })}
+                    onItemsChange={(additionalItem) => setFormData({ ...formData, additionalItem })}
+                  />
+                ) : formData.discountType === 'item' ? (
                   <div className="space-y-2 col-span-2">
                     <Label>Additional Item *</Label>
                     <Input
@@ -765,7 +773,7 @@ export function CorporateOffers() {
               <div className="space-y-1">
                 <CardTitle className="text-base font-semibold">{offer.title}</CardTitle>
                 <CardDescription className="text-xs">
-                  {offer.discountType === 'percentage' ? `${offer.discountValue}% OFF` : `Rs. ${offer.discountValue} OFF`}
+                  {formatOfferDiscount(offer)}
                 </CardDescription>
               </div>
               <DropdownMenu>
@@ -873,7 +881,7 @@ export function CorporateOffers() {
                           <SelectItem value="none" disabled>Select Standard Offer</SelectItem>
                           {offers.filter(o => o.status === 'active').map(offer => (
                             <SelectItem key={offer.id} value={offer.id}>
-                              {offer.title} ({offer.discountType === 'percentage' ? `${offer.discountValue}%` : `Rs. ${offer.discountValue}`})
+                              {offer.title} ({formatOfferDiscount(offer)})
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -935,7 +943,7 @@ export function CorporateOffers() {
                       <SelectItem value="none" disabled>Select Standard Offer</SelectItem>
                       {offers.filter(o => o.status === 'active').map(offer => (
                         <SelectItem key={offer.id} value={offer.id}>
-                          {offer.title} ({offer.discountType === 'percentage' ? `${offer.discountValue}%` : `Rs. ${offer.discountValue}`})
+                          {offer.title} ({formatOfferDiscount(offer)})
                         </SelectItem>
                       ))}
                     </SelectContent>

@@ -212,7 +212,7 @@ export function AccountCreation({ role = 'admin', corporateId, emailPrefix }: Ac
         toast({
           variant: "destructive",
           title: "Invalid Phone Number",
-          description: "Please enter a complete contact phone (03xx-xxxxxxx).",
+          description: "Please enter a complete contact phone, e.g. 0300-1234567 or 021-111366466.",
         })
         setIsUploading(false)
         return
@@ -310,7 +310,7 @@ export function AccountCreation({ role = 'admin', corporateId, emailPrefix }: Ac
         toast({
           variant: "destructive",
           title: "Invalid Phone Number",
-          description: "Please enter a complete contact phone (03xx-xxxxxxx).",
+          description: "Please enter a complete contact phone, e.g. 0300-1234567 or 021-111366466.",
         })
         setIsBranchUploading(false)
         return
